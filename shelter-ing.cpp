@@ -26,9 +26,33 @@
 #include <cctype>
 #include <cstdlib>
 #include <chrono>
+#include <iomanip>
 using namespace std;
 
 const string DATA_FILE = "shelter-ing.json";
+
+namespace UI {
+    const string RESET  = "\033[0m";
+    const string BOLD   = "\033[1m";
+    const string NAVY   = "\033[38;5;25m";
+    const string TEAL   = "\033[38;5;37m";
+    const string GREEN  = "\033[32m";
+    const string YELLOW = "\033[33m";
+    const string RED    = "\033[31m";
+    const string MUTED  = "\033[90m";
+
+    void line(char ch = '=', int width = 64) {
+        cout << TEAL << string(width, ch) << RESET << "\n";
+    }
+    void title(const string& text) {
+        line('=');
+        cout << NAVY << BOLD << "  " << text << RESET << "\n";
+        line('=');
+    }
+    void success(const string& text) { cout << GREEN << "  [SUCCESS] " << text << RESET << "\n"; }
+    void warning(const string& text) { cout << YELLOW << "  [NOTICE]  " << text << RESET << "\n"; }
+    void error(const string& text) { cout << RED << "  [ERROR]   " << text << RESET << "\n"; }
+}
 
 
 struct Evacuee {
@@ -614,7 +638,7 @@ void actionReport() {
     insertionSortShelters(a, insComps, insMoves);
     selectionSortShelters(b, selComps, selMoves);
 
-    cout << "  Shelters by remaining space:\n";
+    cout << "  Shelters by remaining space (most room first):\n";
     for (Shelter* s : a)
         cout << "    " << s->name << " (" << s->parish << "): " << remaining(s) << " spaces left, "
              << s->occupants.size() << "/" << s->capacity << "\n";
@@ -655,6 +679,58 @@ void actionBenchmark() {
     }
 }
 
+void printBanner() {
+    cout << "\n";
+    UI::line('=', 68);
+    cout << UI::TEAL << UI::BOLD
+         << "  S H E L T E R - I N G\n"
+         << "  HURRICANE SHELTER & EVACUEE COORDINATOR\n"
+         << UI::RESET;
+    cout << UI::MUTED << "  CIT234 | DATA STRUCTURES AND ALGORITHMS\n" << UI::RESET;
+    UI::line('=', 68);
+}
+
+void printDashboard() {
+    vector<Evacuee*> all;
+    bstInorder(root, all);
+
+    int totalCapacity = 0, occupied = 0, waiting = 0, priority = 0;
+    int shelterCount = 0;
+    for (Shelter* s = shelterHead; s; s = s->next) {
+        shelterCount++;
+        totalCapacity += s->capacity;
+        occupied += s->occupants.size();
+        waiting += s->priorityQ.size() + s->normalQ.size();
+    }
+    for (Evacuee* e : all) if (e->priority) priority++;
+
+    UI::title("SYSTEM DASHBOARD");
+    cout << "  " << UI::BOLD << "Shelters registered : " << UI::TEAL << shelterCount << UI::RESET << "\n";
+    cout << "  " << UI::BOLD << "Registered evacuees : " << UI::TEAL << all.size() << UI::RESET << "\n";
+    cout << "  " << UI::BOLD << "Currently sheltered  : " << UI::GREEN << occupied << UI::RESET << "\n";
+    cout << "  " << UI::BOLD << "Waiting for placement: " << UI::YELLOW << waiting << UI::RESET << "\n";
+    cout << "  " << UI::BOLD << "Priority evacuees    : " << UI::TEAL << priority << UI::RESET << "\n";
+    cout << "  " << UI::BOLD << "Available capacity   : " << UI::GREEN
+         << max(0, totalCapacity - occupied) << UI::RESET << " / " << totalCapacity << "\n";
+    UI::line('-', 68);
+    if (shelterCount == 0) {
+        UI::warning("No shelters have been registered yet. Add a shelter to get started.");
+    } else {
+        cout << "  " << UI::BOLD << "SHELTER STATUS" << UI::RESET << "\n";
+        cout << "  " << left << setw(22) << "Shelter" << setw(16) << "Parish"
+             << right << setw(12) << "Occupied" << setw(10) << "Free" << setw(9) << "Waiting" << "\n";
+        UI::line('-', 68);
+        for (Shelter* s = shelterHead; s; s = s->next) {
+            cout << "  " << left << setw(22) << s->name.substr(0, 21)
+                 << setw(16) << s->parish.substr(0, 15)
+                 << right << setw(7) << s->occupants.size() << "/" << setw(4) << s->capacity
+                 << setw(10) << remaining(s)
+                 << setw(9) << (s->priorityQ.size() + s->normalQ.size()) << "\n";
+        }
+    }
+    UI::line('=', 68);
+}
+
 void actionTreeHeight() {
     vector<Evacuee*> all;
     bstInorder(root, all);
@@ -663,29 +739,37 @@ void actionTreeHeight() {
 }
 
 void printMenu() {
-    cout << "\n~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~ Shelter-ing ~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~\n"
-         << " 1. Add a shelter\n"
-         << " 2. Register an evacuee\n"
-         << " 3. Search evacuee by name\n"
-         << " 4. Discharge an evacuee\n"
-         << " 5. Transfer an evacuee\n"
-         << " 6. List all evacuees (A-Z)\n"
-         << " 7. View waiting lists\n"
-         << " 8. View shelters\n"
-         << " 9. View who is in a shelter\n"
-         << "10. Capacity report (sort comparison)\n"
-         << "11. Show BST height\n"
-         << "12. Sort benchmark (100 / 1000 / 5000 shelters)\n"
-         << " 0. Save and exit\n";
+    cout << "\n";
+    UI::title("MAIN MENU");
+    cout << UI::TEAL << UI::BOLD << "  SHELTER MANAGEMENT\n" << UI::RESET
+         << "   1. Add a shelter\n"
+         << "   8. View all shelters\n"
+         << "   9. View shelter occupants\n\n"
+         << UI::TEAL << UI::BOLD << "  EVACUEE MANAGEMENT\n" << UI::RESET
+         << "   2. Register an evacuee\n"
+         << "   3. Search evacuee by name\n"
+         << "   4. Discharge an evacuee\n"
+         << "   5. Transfer an evacuee\n"
+         << "   6. List all evacuees (A-Z)\n\n"
+         << UI::TEAL << UI::BOLD << "  WAITING LIST & REPORTS\n" << UI::RESET
+         << "   7. View waiting lists\n"
+         << "  10. Capacity report / sorting comparison\n"
+         << "  11. Binary Search Tree analysis\n"
+         << "  12. Sorting benchmark\n\n"
+         << UI::MUTED << "   0. Save and exit\n" << UI::RESET;
+    UI::line('-', 68);
 }
 
 int main() {
-    if (loadData()) cout << "Loaded saved data from " << DATA_FILE << ".\n";
-    else cout << "No saved data found. Starting empty.\n";
+    printBanner();
+    if (loadData()) UI::success("Loaded saved data from " + DATA_FILE + ".");
+    else UI::warning("No saved data found. Starting with an empty system.");
+    printDashboard();
 
     while (true) {
         printMenu();
-        int choice = readInt("Choose an option: ", 0, 12);
+        int choice = readInt("  Select an option (0-12): ", 0, 12);
+        cout << "\n";
         switch (choice) {
             case 1: actionAddShelter(); break;
             case 2: actionRegisterEvacuee(); break;
@@ -699,7 +783,10 @@ int main() {
             case 10: actionReport(); break;
             case 11: actionTreeHeight(); break;
             case 12: actionBenchmark(); break;
-            case 0: saveData(); cout << "Saved. Stay safe!\n"; return 0;
+            case 0:
+                saveData();
+                UI::success("Data saved. Thank you for using Shelter-ing. Stay safe!");
+                return 0;
         }
     }
 }
